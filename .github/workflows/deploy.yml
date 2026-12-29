@@ -3,7 +3,7 @@ name: CI/CD
 # Kapan pipeline jalan?
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch: # tombol manual di tab Actions
 
@@ -30,7 +30,7 @@ jobs:
   # 2. Bungkus jadi image, titipkan ke GitHub Container Registry
   build:
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
