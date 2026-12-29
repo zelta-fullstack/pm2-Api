@@ -58,7 +58,7 @@ jobs:
 
   deploy:
     needs: build
-    if: vars.DEPLOY ENABLED == 'true'
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
