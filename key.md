@@ -1,0 +1,1 @@
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH8BVlCVVn0+d8/HF4b6Rh7WmskpGCGhXDLpEamrr4yy hafid@zelta

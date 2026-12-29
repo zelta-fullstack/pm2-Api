@@ -43,7 +43,7 @@ const Tambah = async (req, res) => {
   } catch (error) {
     console.error("ERROR CREATE:", error);
 
-    return res.status(500).json({
+    return res.status(400).json({
       message: "Terjadi kesalahan",
       error: error.message,
     });
