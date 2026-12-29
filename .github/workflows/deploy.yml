@@ -1,3 +1,4 @@
+
 name: CI/CD
 
 # Kapan pipeline jalan?
@@ -20,12 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: npm
+
       - run: npm ci
       - run: npm test
+
   build:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -35,12 +39,15 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+
       - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
       - uses: docker/login-action@v4
         with:
           register: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -49,39 +56,42 @@ jobs:
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
 
-deploy:
-  needs: build
+  deploy:
+    needs: build
+    if: vars.DEPLOY ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SERVER: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
 
-  if: vars.DEPLOY ENABLED == 'true'
-  runs-on: ubuntu-latest
-  permissions:
-    contents: read
-    packages: read
-  env:
-    SERVER: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
-  steps:
-    - uses: actions/checkout@v7
-    - name: Siapkan kunci SSH_HOST
-      env:
-        SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-      run: |
-        mkdir -p ~/.SSH_HOST
-        echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-        echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-        chmod 600 ~/.ssh/id_ed25519
-    - name: Server login ke registry
-      env:
-        TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: echo "$TOKEN" | ssh "$SERVER" 'docker login ghcr.io -u ${{ github.actor }} --password-stdin'
-    - name: Nyalakan versi baru
-      run: |
-        ssh "$SERVER" 'IMAGE_TAG=${{ github.sha }} sh -s' <<'EOF'
-        set -e 
-        export IMAGE_TAG
-        cd ~/bootcamp-api
-        docker compose -f compose.prod.yaml pull
-        docker compose -f compose.prod.yaml run --rm -T api npx squelize-cli db:migrate < /dev/null
-        docker compose -f compose.prod.yaml up -d --wait
-        docker logout ghcr.io
-        EOFgi
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Siapkan kunci SSH_HOST
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.SSH_HOST
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+
+      - name: Server login ke registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | ssh "$SERVER" 'docker login ghcr.io -u ${{ github.actor }} --password-stdin'
+
+      - name: Nyalakan versi baru
+        run: |
+          ssh "$SERVER" 'IMAGE_TAG=${{ github.sha }} sh -s' <<'EOF'
+          set -e
+          export IMAGE_TAG
+          cd ~/bootcamp-api
+          docker compose -f compose.prod.yaml pull
+          docker compose -f compose.prod.yaml run --rm -T api npx squelize-cli db:migrate < /dev/null
+          docker compose -f compose.prod.yaml up -d --wait
+          docker logout ghcr.io
+          EOF
